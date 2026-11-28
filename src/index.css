@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-ink-950 font-sans text-[14px] leading-[1.5] text-slate-300 antialiased; font-feature-settings: 'tnum' 1, 'cv11' 1; }
+  h1, h2, h3, h4 { @apply text-slate-50; }
+  ::selection { background: #B8956C55; }
+  :focus-visible { outline: 2px solid #A87849; outline-offset: 2px; }
+  button { @apply cursor-pointer; }
+  body { overflow-x: hidden; } /* no sideways page scroll on phones; wide tables scroll inside their own wrapper */
+  img { @apply max-w-full; }
+  button:disabled, [aria-disabled='true'] { @apply cursor-not-allowed; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #D2C1AC; border: 2px solid #F8F4ED; border-radius: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer components {
+  .panel { @apply rounded border border-line bg-ink-850; }
+  .panel-head { @apply flex items-center justify-between gap-3 border-b border-line px-4 py-2.5; }
+  .label { @apply text-[11px] font-medium uppercase tracking-[0.09em] text-slate-500; }
+  .display { @apply font-display font-semibold uppercase leading-none tracking-[0.01em]; }
+  .num { @apply font-display font-semibold tabular-nums leading-none; }
+  .tbl { @apply w-full border-collapse text-left text-[13px]; }
+  .tbl th { @apply border-b border-line bg-ink-850 px-3 py-2 text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500; }
+  .tbl td { @apply border-b border-line/70 px-3 py-2.5 align-middle; }
+  .tbl tbody tr:hover td { @apply bg-ink-800; }
+  .rule { @apply border-t border-line; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+@media print {
+  body { background: #fff !important; color: #111 !important; }
+  .no-print { display: none !important; }
+  .print-sheet, .print-sheet * { color: #111 !important; border-color: #bbb !important; background: #fff !important; }
+  .print-sheet .tbl th { background: #eee !important; }
+  .panel { border: 1px solid #bbb !important; break-inside: avoid; }
+}

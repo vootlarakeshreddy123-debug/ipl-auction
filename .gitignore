@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+*.log
+
+# local maintenance secrets and reports
+.env.maintenance
+.env.*.local
+scripts/reports/
+player-photos/
+player-photos.zip
