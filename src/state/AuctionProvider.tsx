@@ -211,12 +211,31 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
     setLoading(true); setError(null); setData(EMPTY); setPending(null); lastEventId.current = null; seq.current = {}; teamIds.current = []
     ;(async () => {
       try {
-        await fetchSlice('auction')
+        // Read the auction row directly and use that response immediately.
+        // fetchSlice('auction') only schedules a React state update; dataRef.current
+        // can still contain the previous EMPTY value until React renders.
+        const { data: auctionRow, error: auctionError } = await supabase
+          .from('auctions')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle()
+
+        if (auctionError) throw auctionError
         if (!live) return
-        if (!dataRef.current.auction) { setError('This auction does not exist, or you do not have access to it.'); return }
-        isAdminRef.current = !!adminRole && (adminRole === 'owner' || dataRef.current.auction.created_by === userId)
+
+        if (!auctionRow) {
+          setError('This auction does not exist, or you do not have access to it.')
+          return
+        }
+
+        patch({ auction: auctionRow as Auction })
+        isAdminRef.current =
+          !!adminRole && (adminRole === 'owner' || auctionRow.created_by === userId)
+
         await Promise.all(ALL.filter(s => s !== 'auction' && s !== 'controllers').map(fetchSlice))
+        if (!live) return
         await fetchSlice('controllers')
+        if (!live) return
         void measureClock()
       } catch (e) { if (live) setError(errMsg(e)) }
       finally { if (live) setLoading(false) }
