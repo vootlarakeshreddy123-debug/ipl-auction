@@ -9,28 +9,76 @@ export function Dialog({ open, onClose, title, children, footer, side, width = '
   side?: boolean; width?: string; busy?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     const first = ref.current?.querySelector<HTMLElement>('input,select,textarea,button:not([data-close])')
     ;(first ?? ref.current)?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose() }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onClose()
+    }
     document.addEventListener('keydown', onKey)
+    const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus?.() }
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
+      prev?.focus?.()
+    }
   }, [open, onClose, busy])
+
   if (!open) return null
+
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade bg-black/70 pt-[env(safe-area-inset-top)]" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
-        className={cn('flex max-h-full flex-col border-line-strong bg-ink-900 outline-none',
-          side ? 'ml-auto h-full w-full max-w-[min(92vw,560px)] min-w-0 animate-sweep border-l' : cn('mx-auto mt-auto w-full min-w-0 animate-rise border-t max-sm:max-h-[92dvh] sm:my-auto sm:w-[calc(100%-2rem)] sm:rounded sm:border', width))}>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+    <div
+      className="fixed inset-0 z-50 flex items-end bg-black/70 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:items-center"
+      onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose() }}
+    >
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        className={cn(
+          'flex min-h-0 min-w-0 flex-col overflow-hidden border-line-strong bg-ink-900 outline-none',
+          side
+            ? 'ml-auto h-full max-h-full w-full max-w-[min(92vw,560px)] animate-sweep border-l'
+            : cn(
+                'mx-auto h-[92dvh] max-h-[92dvh] w-full animate-rise border-t sm:h-auto sm:max-h-[88dvh] sm:w-[calc(100%-2rem)] sm:rounded sm:border',
+                width,
+              ),
+        )}
+      >
+        {/* Fixed header: only the settings content below this row scrolls. */}
+        <div className="flex shrink-0 items-center justify-between border-b border-line bg-ink-900 px-4 py-3.5 sm:px-5">
           <h2 className="display text-[19px]">{title}</h2>
-          <button data-close aria-label="Close" onClick={onClose} disabled={busy} className="rounded p-1 text-slate-500 hover:bg-ink-700 hover:text-white"><X className="h-4 w-4" /></button>
+          <button
+            data-close
+            aria-label="Close"
+            onClick={onClose}
+            disabled={busy}
+            className="rounded p-1 text-slate-500 hover:bg-ink-700 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">{children}</div>
-        {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">{footer}</div>}
+
+        {/* Constrained scroll region: supports touch scrolling on mobile. */}
+        <div
+          className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 py-4 sm:px-5"
+          style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain', touchAction: 'pan-y' }}
+        >
+          {children}
+        </div>
+
+        {/* Fixed footer: Save remains visible while the form scrolls. */}
+        {footer && (
+          <div className="sticky bottom-0 z-10 flex shrink-0 flex-wrap justify-end gap-2 border-t border-line bg-ink-900 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -48,11 +96,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <ConfirmCtx.Provider value={confirm}>
       {children}
-      <Dialog open={!!opts} onClose={() => close(false)} title={opts?.title ?? ''} width="max-w-md"
+      <Dialog
+        open={!!opts}
+        onClose={() => close(false)}
+        title={opts?.title ?? ''}
+        width="max-w-md"
         footer={<>
           <Button variant="ghost" onClick={() => close(false)}>{opts?.cancelLabel ?? 'Cancel'}</Button>
           <Button variant={opts?.danger ? 'danger' : 'primary'} onClick={() => close(true)}>{opts?.confirmLabel ?? 'Confirm'}</Button>
-        </>}>
+        </>}
+      >
         <div className="text-[13px] leading-relaxed text-slate-300">{opts?.body}</div>
       </Dialog>
     </ConfirmCtx.Provider>
