@@ -245,15 +245,20 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
 
   // ---- realtime + reconnection
   useEffect(() => {
-    let everSubscribed = false
     const channel = supabase.channel(`auction:${id}`, { config: { presence: { key: userId ?? 'anon' } } })
     channel.on('presence', { event: 'sync' }, () => setOnline(Object.keys(channel.presenceState())))
     const onTable = (table: string, filter: string | undefined, slices: Slice[]) =>
       channel.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, payload => {
         if (table === 'auction_state' && payload.new && 'version' in payload.new) {
-          // the event carries the complete row: apply it directly (stale-event protection by version), no refetch
+          // State is the fast signal. When the current lot changes, immediately fetch the joined pool
+          // row as well: a participant must not wait for a separate auction_players event to render it.
           const next = payload.new
+          const nextState = next as AuctionState
+          const current = dataRef.current.state
+          const isNewer = !current || nextState.version >= current.version
+          const lotChanged = isNewer && current?.current_auction_player_id !== nextState.current_auction_player_id
           putState(next as AuctionState)
+          if (lotChanged) void fetchSlice('pool').catch(() => setConnection('reconnecting'))
           return
         }
         if (table === 'bids' && payload.new && 'id' in payload.new) {
@@ -293,8 +298,10 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
       if (status === 'SUBSCRIBED') {
         setConnection('live')
         void channel.track({ at: Date.now() })
-        if (everSubscribed) { void measureClock(); schedule(ALL) }       // reconnected: never assume nothing was missed
-        everSubscribed = true
+        // Reconcile on the FIRST subscription too. The initial REST load and channel handshake
+        // run concurrently, so a player/bid change can otherwise fall into the gap between them.
+        void measureClock()
+        schedule(['state', 'pool', 'teams', 'squads', 'bids', 'events'])
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setConnection('reconnecting')
     })
 
@@ -320,7 +327,7 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
       if (historyTimer.current) { window.clearTimeout(historyTimer.current); historyTimer.current = null }
       void supabase.removeChannel(channel)
     }
-  }, [id, userId, schedule, scheduleHistory, putState, measureClock])
+  }, [id, userId, schedule, scheduleHistory, putState, fetchSlice, measureClock])
 
   // ---- expiry: any client may ask; the database only acts if the stored deadline has really passed.
   // This always follows the AUTHORITATIVE deadline (data.state), never the painted one.

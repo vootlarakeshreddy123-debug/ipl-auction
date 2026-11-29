@@ -1,10 +1,26 @@
 import { supabase } from '../lib/supabase'
 import type { AuctionSettings, BidResult, JoinResult } from '../types/db'
 
-/** Every state change goes through a database RPC. The database validates; the UI only reports its verdict. */
+/** Keep the database error metadata: concurrent bid rejections include the authoritative
+ * state in `details`, allowing the losing phones to update immediately without a popup/refetch. */
+export class RpcError extends Error {
+  readonly code?: string
+  readonly details?: string
+  readonly hint?: string
+
+  constructor(error: { message: string; code?: string; details?: string; hint?: string }) {
+    super(error.message)
+    this.name = 'RpcError'
+    this.code = error.code
+    this.details = error.details
+    this.hint = error.hint
+  }
+}
+
+/** Every state change goes through a database RPC. The database validates; the UI reports its verdict. */
 async function rpc<T = void>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args)
-  if (error) throw new Error(error.message)
+  if (error) throw new RpcError(error)
   return data as T
 }
 

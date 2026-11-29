@@ -101,7 +101,8 @@ export function RulesFields({ value: f, onChange, errors, locked }: { value: Rul
         <Toggle checked={f.autoInc} onChange={v => onChange({ autoInc: v })} label="Automatic increments" hint="The step grows with the current bid, using the table below. Turn off for one fixed step." />
         {f.autoInc ? (
           <div className="mt-3 max-w-md">
-            <table className="tbl"><thead><tr><th>When bid reaches (lakh)</th><th>Step (lakh)</th><th className="w-10" /></tr></thead>
+            <div className="max-w-full overflow-x-auto overscroll-x-contain">
+            <table className="tbl min-w-[340px]"><thead><tr><th>When bid reaches (lakh)</th><th>Step (lakh)</th><th className="w-10" /></tr></thead>
               <tbody>
                 {f.increments.map((r, i) => (
                   <tr key={i}>
@@ -112,6 +113,7 @@ export function RulesFields({ value: f, onChange, errors, locked }: { value: Rul
                 ))}
               </tbody>
             </table>
+            </div>
             <Button size="sm" variant="ghost" className="mt-2" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => onChange({ increments: [...f.increments, { from: (last?.from ?? 0) + 100, inc: last?.inc ?? 10 }] })}>Add row</Button>
             {errors.increments && <p role="alert" className="mt-2 text-xs text-live">{errors.increments}</p>}
           </div>

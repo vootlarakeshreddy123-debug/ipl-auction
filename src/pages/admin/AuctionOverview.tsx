@@ -75,7 +75,7 @@ function SettingsDialog({ open, onClose, settings, started }: { open: boolean; o
     if (await run('settings', () => api.updateSettings(id, patch), 'Settings saved')) onClose()
   }
   return (
-    <Dialog open={open} onClose={onClose} title="Auction settings" width="max-w-4xl" busy={busy === 'settings'}
+    <Dialog open={open} onClose={onClose} title="Auction settings" side width="max-w-4xl" busy={busy === 'settings'}
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={bad} loading={busy === 'settings'} onClick={() => void save()}>Save settings</Button></>}>
       <div className="space-y-8">
         <section>

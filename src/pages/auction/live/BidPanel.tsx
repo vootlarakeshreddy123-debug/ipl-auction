@@ -65,10 +65,10 @@ function useBidAction() {
     resyncTimer.current = window.setTimeout(() => {
       resyncTimer.current = null
       if (latest.current.version > sentVersion) return              // Realtime already delivered a newer state: nothing to fetch
-      // Realtime evidently missed something. Re-read what a missed event could have changed (the same set as returning to the tab);
-      // refreshing the state alone would move the version forward and hide the rest from the 12 s safety poll.
-      void refresh(['state', 'pool', 'teams', 'squads', 'bids', 'events']).catch(() => undefined)
-    }, 400)
+      // Realtime evidently missed the winning bid. Only the state is needed to refresh the price/leader;
+      // keep this fallback small so a ten-phone bid burst does not trigger a fan-out of table reads.
+      void refresh(['state']).catch(() => undefined)
+    }, 100)
   }, [refresh])
   useEffect(() => () => { if (resyncTimer.current !== null) window.clearTimeout(resyncTimer.current) }, [])
 
@@ -84,9 +84,24 @@ function useBidAction() {
       const sentVersion = sentOn.current.get(key) ?? -1
       sentOn.current.delete(key)
       clearOptimisticBid(info.teamId, info.amount)
-      const r = explainRejection(errMsg(error))
+      const message = errMsg(error)
+      const r = explainRejection(message)
+
+      // 0009's hardened place_bid() attaches the state observed under the auction row lock
+      // to a stale-bid rejection. Apply it immediately: the losing phone sees the new leader
+      // and next price without waiting for a Realtime round trip or a manual page refresh.
+      const details = (error as { details?: unknown } | null)?.details
+      if (typeof details === 'string') {
+        try {
+          const parsed = JSON.parse(details) as { state?: import('../../../types/db').AuctionState }
+          if (parsed.state?.auction_id === id) applyBid({ ok: false, state: parsed.state })
+        } catch { /* older database versions do not include structured error details */ }
+      }
+
+      const staleRace = /below minimum|already hold the highest bid/i.test(message)
       const now = Date.now()
-      if (!r.quiet && r.text && !(lastToast.current.text === r.text && now - lastToast.current.at < 1500)) {
+      // A stale click is a normal auction race, not an error worth interrupting the bidder with.
+      if (!staleRace && !r.quiet && r.text && !(lastToast.current.text === r.text && now - lastToast.current.at < 1500)) {
         lastToast.current = { text: r.text, at: now }
         toastRef.current.error(r.text)
       }
