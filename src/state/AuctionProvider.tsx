@@ -255,6 +255,39 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
           putState(next as AuctionState)
           return
         }
+        if (table === 'auction_players') {
+          // Player presentation/sale/unsold updates are applied directly from the
+          // Realtime row. Keep the already-loaded joined `player` object so the
+          // participant screen can render the photo and player details immediately
+          // without waiting for a full auction_players + players SELECT.
+          if (payload.eventType === 'DELETE') {
+            const oldRow = payload.old as { id?: string } | null
+            if (oldRow?.id) {
+              setData(d => {
+                const next = d.pool.filter(p => p.id !== oldRow.id)
+                return next.length === d.pool.length ? d : { ...d, pool: next }
+              })
+            }
+            return
+          }
+
+          const row = payload.new as Partial<PoolPlayer> & { id?: string }
+          if (row?.id) {
+            const alreadyLoaded = dataRef.current.pool.some(p => p.id === row.id)
+            setData(d => {
+              const next = d.pool.map(existing =>
+                existing.id === row.id
+                  ? { ...existing, ...row, player: existing.player }
+                  : existing,
+              )
+              return alreadyLoaded ? { ...d, pool: next } : d
+            })
+            // An unexpected new row is rare (e.g. admin adds a player). Fetch only
+            // then; normal player changes never trigger a pool-wide refetch.
+            if (!alreadyLoaded) schedule(['pool'])
+          }
+          return
+        }
         if (table === 'bids' && payload.new && 'id' in payload.new) {
           // INSERT (a new bid), UPDATE (undo voids it, redo restores it): all handled in place, a bid never needs a round trip
           const b = payload.new
