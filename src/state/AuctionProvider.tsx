@@ -181,7 +181,7 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
       timer.current = null
       const s = Array.from(dirty.current); dirty.current.clear()
       void refresh(s).catch(() => setConnection('reconnecting'))
-    }, 90)
+    }, 20)
   }, [refresh])
 
   /** The Undo/Redo label is the only thing a bid changes in the history, so during a burst of bids it is refreshed at most about once a second. */
@@ -250,15 +250,9 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
     const onTable = (table: string, filter: string | undefined, slices: Slice[]) =>
       channel.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, payload => {
         if (table === 'auction_state' && payload.new && 'version' in payload.new) {
-          // State is the fast signal. When the current lot changes, immediately fetch the joined pool
-          // row as well: a participant must not wait for a separate auction_players event to render it.
+          // the event carries the complete row: apply it directly (stale-event protection by version), no refetch
           const next = payload.new
-          const nextState = next as AuctionState
-          const current = dataRef.current.state
-          const isNewer = !current || nextState.version >= current.version
-          const lotChanged = isNewer && current?.current_auction_player_id !== nextState.current_auction_player_id
           putState(next as AuctionState)
-          if (lotChanged) void fetchSlice('pool').catch(() => setConnection('reconnecting'))
           return
         }
         if (table === 'bids' && payload.new && 'id' in payload.new) {
@@ -290,33 +284,35 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
     onTable('auction_teams', `auction_id=eq.${id}`, ['teams'])
     onTable('auction_players', `auction_id=eq.${id}`, ['pool'])
     onTable('team_squads', `auction_id=eq.${id}`, ['squads'])
-    onTable('team_controllers', undefined, ['controllers'])
+    onTable('team_controllers', undefined, ['controllers', 'participants'])
     onTable('participants', `auction_id=eq.${id}`, ['participants'])
+    onTable('auction_invitations', `auction_id=eq.${id}`, ['invitation'])
     onTable('bids', `auction_id=eq.${id}`, ['bids'])
-    onTable('auction_events', `auction_id=eq.${id}`, ['events', 'history', 'invitation', 'controllers'])
+    onTable('auction_events', `auction_id=eq.${id}`, ['events', 'history', 'controllers'])
+    onTable('auction_action_history', `auction_id=eq.${id}`, ['history'])
     channel.subscribe(status => {
       if (status === 'SUBSCRIBED') {
         setConnection('live')
         void channel.track({ at: Date.now() })
-        // Reconcile on the FIRST subscription too. The initial REST load and channel handshake
-        // run concurrently, so a player/bid change can otherwise fall into the gap between them.
+        // Always reconcile after the channel is ready. This closes the race where a
+        // database change happens after the initial SELECT but before Realtime subscribes.
         void measureClock()
-        schedule(['state', 'pool', 'teams', 'squads', 'bids', 'events'])
+        schedule(ALL)
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setConnection('reconnecting')
     })
 
     const onOnline = () => { void measureClock(); schedule(ALL) }
     const onOffline = () => setConnection('reconnecting')
-    const onVisible = () => { if (document.visibilityState === 'visible') schedule(['state', 'pool', 'teams', 'squads', 'bids', 'events']) }
+    const onVisible = () => { if (document.visibilityState === 'visible') { void measureClock(); schedule(ALL) } }
     window.addEventListener('online', onOnline); window.addEventListener('offline', onOffline)
     document.addEventListener('visibilitychange', onVisible)
 
-    // safety net: cheap version poll catches any event the socket dropped
+    // Safety net only: Realtime is primary; this version poll recovers missed state events.
     const poll = window.setInterval(async () => {
       const { data: row, error: e } = await supabase.from('auction_state').select('version').eq('auction_id', id).maybeSingle()
       if (e) { setConnection('reconnecting'); return }
       if (row && row.version > (dataRef.current.state?.version ?? -1)) schedule(ALL)
-    }, 12000)
+    }, 4000)
     const clockTick = window.setInterval(() => { void measureClock() }, 60000)
 
     return () => {
@@ -327,7 +323,7 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
       if (historyTimer.current) { window.clearTimeout(historyTimer.current); historyTimer.current = null }
       void supabase.removeChannel(channel)
     }
-  }, [id, userId, schedule, scheduleHistory, putState, fetchSlice, measureClock])
+  }, [id, userId, schedule, scheduleHistory, putState, measureClock])
 
   // ---- expiry: any client may ask; the database only acts if the stored deadline has really passed.
   // This always follows the AUTHORITATIVE deadline (data.state), never the painted one.
