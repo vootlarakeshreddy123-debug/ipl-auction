@@ -70,13 +70,24 @@ function SettingsDialog({ open, onClose, settings, started }: { open: boolean; o
   const save = async () => {
     const all = toPatch(r)
     const patch: SettingsPatch = started
-      ? { timer_seconds: all.timer_seconds, timer_reset_seconds: all.timer_reset_seconds, auto_increment: all.auto_increment, manual_increment_lakh: all.manual_increment_lakh, bid_increments: all.bid_increments, require_approval: approve }
+      ? {
+          max_wicketkeepers: all.max_wicketkeepers,
+          max_batters: all.max_batters,
+          max_bowlers: all.max_bowlers,
+          max_all_rounders: all.max_all_rounders,
+          timer_seconds: all.timer_seconds,
+          timer_reset_seconds: all.timer_reset_seconds,
+          auto_increment: all.auto_increment,
+          manual_increment_lakh: all.manual_increment_lakh,
+          bid_increments: all.bid_increments,
+          require_approval: approve,
+        }
       : { ...all, max_participants: mp as number, require_approval: approve }
     if (await run('settings', () => api.updateSettings(id, patch), 'Settings saved')) onClose()
   }
   return (
-    <Dialog open={open} onClose={onClose} title="Auction settings" side width="max-w-4xl" busy={busy === 'settings'}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={bad} loading={busy === 'settings'} onClick={() => void save()}>Save settings</Button></>}>
+    <Dialog open={open} onClose={onClose} title="Auction settings" width="max-w-4xl" busy={busy === 'settings'}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={bad} loading={busy === 'settings'} onClick={() => void save()}>Continue</Button></>}>
       <div className="space-y-8">
         <section>
           <h3 className="label mb-3">Participants</h3>
@@ -87,7 +98,7 @@ function SettingsDialog({ open, onClose, settings, started }: { open: boolean; o
             </div>
           </div>
         </section>
-        <RulesFields value={r} onChange={p => setR(x => ({ ...x, ...p }))} errors={errs} locked={started} />
+        <RulesFields value={r} onChange={p => setR(x => ({ ...x, ...p }))} errors={errs} locked={started} roleLimitsLocked={false} />
       </div>
     </Dialog>
   )
