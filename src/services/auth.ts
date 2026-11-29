@@ -36,6 +36,24 @@ export async function adminResetPassword(email: string) {
   if (error) throw error
 }
 
+function participantRecoveryKey(code: string, displayName: string) {
+  return `ipl-auction-participant-recovery:${code.trim().toUpperCase()}:${displayName.trim().toLocaleLowerCase()}`
+}
+
+function getParticipantRecoveryToken(code: string, displayName: string): string {
+  const key = participantRecoveryKey(code, displayName)
+  const existing = window.localStorage.getItem(key)
+  if (existing) return existing
+
+  if (!window.crypto?.randomUUID) {
+    throw new Error('This browser cannot create a secure rejoin token. Please update your browser.')
+  }
+
+  const token = window.crypto.randomUUID()
+  window.localStorage.setItem(key, token)
+  return token
+}
+
 export async function joinWithCode(
   code: string,
   displayName: string,
@@ -59,9 +77,14 @@ export async function joinWithCode(
     if (error) throw error
   }
 
+  const normalizedCode = code.trim().toUpperCase()
+  const normalizedName = displayName.trim()
+  const recoveryToken = getParticipantRecoveryToken(normalizedCode, normalizedName)
+
   const { data, error } = await supabase.rpc('join_auction', {
-    p_code: code.trim().toUpperCase(),
-    p_name: displayName.trim(),
+    p_code: normalizedCode,
+    p_name: normalizedName,
+    p_recovery_token: recoveryToken,
   })
 
   if (error) throw error
