@@ -1,119 +1,116 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useAuction } from '../state/AuctionProvider'
-import type { AuctionStatus } from '../types/db'
 
-const SRC = '/audio/auction-theme.mp3'
+// Keep the existing song first. Add the second MP3 at this exact public path.
+const PLAYLIST = [
+  '/audio/auction-theme.mp3',
+  '/audio/auction-theme-2.mp3',
+]
+
 const VOLUME = 0.6
 
-/**
- * Keeps the auction theme running for the whole active auction.
- * The audio element is created once per room, loops continuously, and is
- * stopped only when the auction ends or the user leaves the room.
- */
 export function AuctionMusic() {
   const { state } = useAuction()
   const status = state?.status ?? null
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const statusRef = useRef<AuctionStatus | null>(null)
+
+  const audio = useRef<HTMLAudioElement | null>(null)
+  const trackIndex = useRef(0)
+  const stopped = useRef(false)
 
   const getAudio = useCallback(() => {
-    if (audioRef.current) return audioRef.current
+    if (audio.current) return audio.current
 
-    const audio = new Audio(SRC)
-    audio.preload = 'auto'
-    audio.volume = VOLUME
-    audio.loop = true
-    // Muted autoplay is permitted by browsers. It lets the track be ready
-    // before the auction starts and also handles joining an already-live room.
-    audio.muted = true
-    audioRef.current = audio
-    return audio
+    const player = new Audio(PLAYLIST[0])
+    player.preload = 'auto'
+    player.volume = VOLUME
+    player.loop = false
+    player.muted = true
+
+    // Play both songs in order, then return to the first song forever.
+    player.addEventListener('ended', () => {
+      if (stopped.current) return
+
+      trackIndex.current = (trackIndex.current + 1) % PLAYLIST.length
+      player.src = PLAYLIST[trackIndex.current]
+      player.currentTime = 0
+      void player.play().catch((error: unknown) => {
+        console.warn('Auction playlist could not continue:', error)
+      })
+    })
+
+    audio.current = player
+    return player
   }, [])
 
+  const start = useCallback((muted: boolean) => {
+    stopped.current = false
+    const player = getAudio()
+    player.muted = muted
+    player.volume = VOLUME
+
+    if (player.paused) {
+      void player.play().catch((error: unknown) => {
+        console.warn('Auction music playback was blocked:', error)
+      })
+    }
+  }, [getAudio])
+
   const stop = useCallback(() => {
-    const audio = audioRef.current
-    if (!audio) return
-    audio.pause()
-    audio.currentTime = 0
-    audio.muted = true
+    stopped.current = true
+    const player = audio.current
+    if (!player) return
+
+    player.pause()
+    player.currentTime = 0
+    trackIndex.current = 0
+    player.src = PLAYLIST[0]
   }, [])
 
   useEffect(() => {
     if (status === null) return
-    statusRef.current = status
 
-    const audio = getAudio()
-
-    if (status === 'ended') {
-      stop()
-      return
-    }
-
-    // Prepare silently in the lobby. This avoids waiting for another user
-    // interaction when the auctioneer presses Start.
     if (status === 'lobby') {
-      if (audio.paused) {
-        audio.muted = true
-        void audio.play().catch((error: unknown) => {
-          console.warn('Auction music could not be preloaded:', error)
-        })
-      }
+      // Prepare the audio silently before the auction begins. This helps
+      // browsers permit playback when the auctioneer starts the auction.
+      start(true)
       return
     }
 
-    // Both running and paused are part of the active auction session, so the
-    // music continues through pauses and resumes without restarting.
-    if (status === 'running' || status === 'paused') {
-      audio.loop = true
-      audio.volume = VOLUME
+    if (status === 'running') {
+      start(false)
 
-      if (!audio.paused) {
-        audio.muted = false
-        return
-      }
-
-      // If this browser joined after the auction had already started, start
-      // muted first (browser autoplay policy), then enable the sound.
-      audio.muted = true
-      void audio.play().then(() => {
-        if (statusRef.current === 'running' || statusRef.current === 'paused') {
-          audio.muted = false
-        } else {
-          audio.pause()
-          audio.currentTime = 0
-        }
-      }).catch((error: unknown) => {
-        console.warn('Auction music playback was blocked by the browser:', error)
-      })
-    }
-  }, [status, getAudio, stop])
-
-  // Native loop is the primary mechanism. The ended fallback also restarts
-  // playback if a browser fails to honour the loop flag.
-  useEffect(() => {
-    const audio = getAudio()
-    const handleEnded = () => {
-      if (statusRef.current === 'running' || statusRef.current === 'paused') {
-        audio.currentTime = 0
-        void audio.play().catch((error: unknown) => {
-          console.warn('Auction music loop restart failed:', error)
+      // If the browser blocks autoplay, the first user interaction retries it.
+      const resume = () => {
+        const player = audio.current
+        if (!player || stopped.current || !player.paused) return
+        player.muted = false
+        void player.play().catch((error: unknown) => {
+          console.warn('Auction music is still waiting for browser permission:', error)
         })
       }
+
+      window.addEventListener('pointerdown', resume)
+      window.addEventListener('keydown', resume)
+      return () => {
+        window.removeEventListener('pointerdown', resume)
+        window.removeEventListener('keydown', resume)
+      }
     }
 
-    audio.addEventListener('ended', handleEnded)
-    return () => audio.removeEventListener('ended', handleEnded)
-  }, [getAudio])
+    // Keep music playing while paused; stop it only when the auction ends.
+    if (status === 'ended') stop()
+  }, [status, start, stop])
 
-  // Release the audio element when leaving the auction room.
   useEffect(() => {
     return () => {
-      const audio = audioRef.current
-      audioRef.current = null
-      if (audio) {
-        audio.pause()
-        audio.removeAttribute('src')
-        audio.load()
+      stopped.current = true
+      const player = audio.current
+      audio.current = null
+
+      if (player) {
+        player.pause()
+        player.removeAttribute('src')
+        player.load()
       }
     }
   }, [])
