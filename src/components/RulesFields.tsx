@@ -64,12 +64,12 @@ export function rulesErrors(f: RulesForm): Record<string, string> {
 }
 
 /** `locked` freezes the fields that cannot change once an auction has started (purse, squad and overseas rules). */
-export function RulesFields({ value: f, onChange, errors, locked }: { value: RulesForm; onChange: (patch: Partial<RulesForm>) => void; errors: Record<string, string>; locked?: boolean }) {
+export function RulesFields({ value: f, onChange, errors, locked, roleLimitsLocked }: { value: RulesForm; onChange: (patch: Partial<RulesForm>) => void; errors: Record<string, string>; locked?: boolean; roleLimitsLocked?: boolean }) {
   const set = <K extends keyof RulesForm>(k: K) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ [k]: e.target.value } as Pick<RulesForm, K>)
   const last = f.increments[f.increments.length - 1]
   return (
     <div className="space-y-8">
-      {locked && <p className="rounded border border-line-strong bg-ink-850 px-3 py-2 text-[13px] text-slate-400">The auction has started. Purse, squad, overseas and role limits are locked; the clock and increments can still change.</p>}
+      {locked && <p className="rounded border border-line-strong bg-ink-850 px-3 py-2 text-[13px] text-slate-400">The auction has started. Purse, squad and overseas limits are locked. Role limits, clock and bid increments can still be changed.</p>}
       <section>
         <h3 className="label mb-3">Purse and squad</h3>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
@@ -83,10 +83,10 @@ export function RulesFields({ value: f, onChange, errors, locked }: { value: Rul
       <section>
         <h3 className="label mb-1">Role limits <span className="normal-case tracking-normal text-slate-600">(optional, blank = no limit)</span></h3>
         <div className="mt-3 grid gap-5 sm:grid-cols-4">
-          <Field label="Wicketkeepers" htmlFor="r-w" error={errors.maxWk}><Input id="r-w" disabled={locked} inputMode="numeric" value={f.maxWk} onChange={set('maxWk')} /></Field>
-          <Field label="Batters" htmlFor="r-bt" error={errors.maxBat}><Input id="r-bt" disabled={locked} inputMode="numeric" value={f.maxBat} onChange={set('maxBat')} /></Field>
-          <Field label="Bowlers" htmlFor="r-bw" error={errors.maxBowl}><Input id="r-bw" disabled={locked} inputMode="numeric" value={f.maxBowl} onChange={set('maxBowl')} /></Field>
-          <Field label="All-rounders" htmlFor="r-ar" error={errors.maxAr}><Input id="r-ar" disabled={locked} inputMode="numeric" value={f.maxAr} onChange={set('maxAr')} /></Field>
+          <Field label="Wicketkeepers" htmlFor="r-w" error={errors.maxWk}><Input id="r-w" disabled={roleLimitsLocked ?? locked} inputMode="numeric" value={f.maxWk} onChange={set('maxWk')} /></Field>
+          <Field label="Batters" htmlFor="r-bt" error={errors.maxBat}><Input id="r-bt" disabled={roleLimitsLocked ?? locked} inputMode="numeric" value={f.maxBat} onChange={set('maxBat')} /></Field>
+          <Field label="Bowlers" htmlFor="r-bw" error={errors.maxBowl}><Input id="r-bw" disabled={roleLimitsLocked ?? locked} inputMode="numeric" value={f.maxBowl} onChange={set('maxBowl')} /></Field>
+          <Field label="All-rounders" htmlFor="r-ar" error={errors.maxAr}><Input id="r-ar" disabled={roleLimitsLocked ?? locked} inputMode="numeric" value={f.maxAr} onChange={set('maxAr')} /></Field>
         </div>
       </section>
       <section>
@@ -101,8 +101,7 @@ export function RulesFields({ value: f, onChange, errors, locked }: { value: Rul
         <Toggle checked={f.autoInc} onChange={v => onChange({ autoInc: v })} label="Automatic increments" hint="The step grows with the current bid, using the table below. Turn off for one fixed step." />
         {f.autoInc ? (
           <div className="mt-3 max-w-md">
-            <div className="max-w-full overflow-x-auto overscroll-x-contain">
-            <table className="tbl min-w-[340px]"><thead><tr><th>When bid reaches (lakh)</th><th>Step (lakh)</th><th className="w-10" /></tr></thead>
+            <table className="tbl"><thead><tr><th>When bid reaches (lakh)</th><th>Step (lakh)</th><th className="w-10" /></tr></thead>
               <tbody>
                 {f.increments.map((r, i) => (
                   <tr key={i}>
@@ -113,7 +112,6 @@ export function RulesFields({ value: f, onChange, errors, locked }: { value: Rul
                 ))}
               </tbody>
             </table>
-            </div>
             <Button size="sm" variant="ghost" className="mt-2" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => onChange({ increments: [...f.increments, { from: (last?.from ?? 0) + 100, inc: last?.inc ?? 10 }] })}>Add row</Button>
             {errors.increments && <p role="alert" className="mt-2 text-xs text-live">{errors.increments}</p>}
           </div>
