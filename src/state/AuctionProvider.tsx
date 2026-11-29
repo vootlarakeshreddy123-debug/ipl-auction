@@ -177,11 +177,15 @@ export function AuctionProvider({ id, children }: { id: string; children: ReactN
   const schedule = useCallback((slices: Slice[]) => {
     slices.forEach(s => dirty.current.add(s))
     if (timer.current) return
+    // Coalesce only events received in the same browser task. Do not add a
+    // fixed 20ms wait to Realtime updates; authoritative auction_state and
+    // auction_players rows are applied directly in their handlers above.
     timer.current = window.setTimeout(() => {
       timer.current = null
-      const s = Array.from(dirty.current); dirty.current.clear()
-      void refresh(s).catch(() => setConnection('reconnecting'))
-    }, 20)
+      const s = Array.from(dirty.current)
+      dirty.current.clear()
+      if (s.length) void refresh(s).catch(() => setConnection('reconnecting'))
+    }, 0)
   }, [refresh])
 
   /** The Undo/Redo label is the only thing a bid changes in the history, so during a burst of bids it is refreshed at most about once a second. */
