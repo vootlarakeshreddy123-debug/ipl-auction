@@ -37,6 +37,7 @@ export function Dialog({
     if (!open) return
 
     const prev = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
 
     const first = ref.current?.querySelector<HTMLElement>(
       'input,select,textarea,button:not([data-close])'
@@ -49,8 +50,6 @@ export function Dialog({
     }
 
     document.addEventListener('keydown', onKey)
-
-    const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
     return () => {
@@ -64,7 +63,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end overflow-hidden bg-black/70 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/70 pt-[env(safe-area-inset-top)] sm:items-center"
       onMouseDown={e => {
         if (e.target === e.currentTarget && !busy) onClose()
       }}
@@ -78,18 +77,16 @@ export function Dialog({
         className={cn(
           'flex min-h-0 min-w-0 flex-col overflow-hidden border-line-strong bg-ink-900 outline-none',
           side
-            ? 'ml-auto h-full max-h-full w-full max-w-[min(92vw,560px)] animate-sweep border-l'
+            ? 'ml-auto h-full max-h-full w-full max-w-md animate-sweep border-l'
             : cn(
-                'mx-auto h-[92dvh] max-h-[92dvh] w-full animate-rise border-t sm:h-auto sm:max-h-[88dvh] sm:w-[calc(100%-2rem)] sm:rounded sm:border',
+                'mx-auto h-[92dvh] max-h-[92dvh] w-full animate-rise border-t sm:h-[88dvh] sm:max-h-[88dvh] sm:w-[calc(100%-2rem)] sm:rounded sm:border',
                 width,
               ),
         )}
       >
         {/* Fixed header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-line bg-ink-900 px-4 py-4 sm:px-5">
-          <h2 className="display text-[19px]">
-            {title}
-          </h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="display text-[19px]">{title}</h2>
 
           <button
             data-close
@@ -102,26 +99,26 @@ export function Dialog({
           </button>
         </div>
 
-        {/* Scrollable content */}
+        {/* Independently scrollable settings */}
         <div
-          className="dialog-scroll-region min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-scroll overscroll-y-contain px-4 py-5 sm:px-5"
+          className="auction-dialog-scroll min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-scroll overscroll-y-contain px-5 py-4"
           style={{
             WebkitOverflowScrolling: 'touch',
-            overscrollBehaviorY: 'contain',
+            overscrollBehavior: 'contain',
             touchAction: 'pan-y',
             scrollbarWidth: 'auto',
-            scrollbarColor: '#a18a70 #e9dfd1',
-            scrollbarGutter: 'stable',
+            scrollbarColor: '#9b8061 #e8ddce',
           }}
         >
           {children}
         </div>
 
-        {/* Fixed footer */}
+        {/* Fixed footer: Save and Cancel */}
         {footer && (
-          <div className="relative z-20 flex shrink-0 flex-wrap justify-end gap-2 border-t border-line bg-ink-900 px-4 py-3 sm:px-5"
+          <div
+            className="relative z-10 flex shrink-0 justify-end gap-2 border-t border-line bg-ink-900 px-5 py-3"
             style={{
-              paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
+              paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
             }}
           >
             {footer}
@@ -129,32 +126,32 @@ export function Dialog({
         )}
       </div>
 
-      {/* Larger, visible scrollbar */}
+      {/* Visible scrollbar */}
       <style>{`
-        .dialog-scroll-region {
+        .auction-dialog-scroll {
           scrollbar-width: auto;
-          scrollbar-color: #a18a70 #e9dfd1;
+          scrollbar-color: #9b8061 #e8ddce;
         }
 
-        .dialog-scroll-region::-webkit-scrollbar {
-          width: 9px;
-          display: block;
+        .auction-dialog-scroll::-webkit-scrollbar {
+          width: 14px;
+          height: 14px;
         }
 
-        .dialog-scroll-region::-webkit-scrollbar-track {
-          background: #e9dfd1;
-          border-radius: 10px;
+        .auction-dialog-scroll::-webkit-scrollbar-track {
+          background: #e8ddce;
+          border-radius: 8px;
         }
 
-        .dialog-scroll-region::-webkit-scrollbar-thumb {
-          background: #a18a70;
-          border-radius: 10px;
-          border: 2px solid #e9dfd1;
-          min-height: 45px;
+        .auction-dialog-scroll::-webkit-scrollbar-thumb {
+          background: #9b8061;
+          border: 3px solid #e8ddce;
+          border-radius: 8px;
+          min-height: 55px;
         }
 
-        .dialog-scroll-region::-webkit-scrollbar-thumb:hover {
-          background: #806347;
+        .auction-dialog-scroll::-webkit-scrollbar-thumb:hover {
+          background: #74583e;
         }
       `}</style>
     </div>
