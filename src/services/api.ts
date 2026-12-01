@@ -1,26 +1,10 @@
 import { supabase } from '../lib/supabase'
 import type { AuctionSettings, BidResult, JoinResult } from '../types/db'
 
-/** Keep the database error metadata: concurrent bid rejections include the authoritative
- * state in `details`, allowing the losing phones to update immediately without a popup/refetch. */
-export class RpcError extends Error {
-  readonly code?: string
-  readonly details?: string
-  readonly hint?: string
-
-  constructor(error: { message: string; code?: string; details?: string; hint?: string }) {
-    super(error.message)
-    this.name = 'RpcError'
-    this.code = error.code
-    this.details = error.details
-    this.hint = error.hint
-  }
-}
-
-/** Every state change goes through a database RPC. The database validates; the UI reports its verdict. */
+/** Every state change goes through a database RPC. The database validates; the UI only reports its verdict. */
 async function rpc<T = void>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args)
-  if (error) throw new RpcError(error)
+  if (error) throw new Error(error.message)
   return data as T
 }
 
@@ -43,6 +27,7 @@ export const api = {
   pause: (a: string) => rpc('pause_auction', { p_auction: a }),
   resume: (a: string) => rpc('resume_auction', { p_auction: a }),
   end: (a: string) => rpc('end_auction', { p_auction: a }),
+  startUnsoldRound: (a: string) => rpc<number>('start_unsold_round', { p_auction: a }),
   present: (a: string, ap: string | null = null) => rpc<string>('present_player', { p_auction: a, p_auction_player: ap }),
   sell: (a: string, reason: string | null = null) => rpc<string>('admin_sell', { p_auction: a, p_reason: reason }),
   unsold: (a: string, reason: string | null = null) => rpc<string>('admin_unsold', { p_auction: a, p_reason: reason }),
