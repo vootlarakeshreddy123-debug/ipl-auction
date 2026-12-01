@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Play, Pause, Square, Gavel, Ban, SkipForward, Undo2, Redo2, Timer, UserPlus, UserMinus, SlidersHorizontal } from 'lucide-react'
+import { Play, Pause, Square, Gavel, Ban, SkipForward, Undo2, Redo2, Timer, UserPlus, UserMinus, SlidersHorizontal, RotateCcw } from 'lucide-react'
 import { useAuction } from '../../../state/AuctionProvider'
 import { useLive } from './useLive'
 import { useAdminActions } from '../../../state/useAdminActions'
@@ -23,6 +23,7 @@ export function AdminControls() {
 
   const st = state.status
   const upcoming = pool.filter(p => p.status === 'upcoming').sort((a, b) => a.seq - b.seq)
+  const unsoldPlayers = pool.filter(p => p.status === 'unsold').sort((a, b) => a.seq - b.seq)
   const lastApplied = history.find(h => h.status === 'applied')
   const redoRow = history.find(h => h.status === 'undone') ?? null
   const label = (t: string) => UNDO_LABEL[t] ?? t
@@ -38,8 +39,18 @@ export function AdminControls() {
     await run('unsold', () => api.unsold(id), 'Marked unsold')
   }
   async function end() {
-    if (!(await confirm({ title: 'End the auction', confirmLabel: 'End auction', danger: true, body: 'This closes bidding for everyone. Results become final and the auction cannot be resumed.' }))) return
+    if (!(await confirm({ title: 'End the auction', confirmLabel: 'End auction', danger: true, body: 'This closes the current auction round for everyone. You can later reopen it for a separate unsold-player re-auction from the Live Console.' }))) return
     await run('end', () => api.end(id), 'Auction ended')
+  }
+
+  async function startUnsoldRound() {
+    if (unsoldPlayers.length === 0) return
+    if (!(await confirm({
+      title: 'Start unsold players re-auction',
+      confirmLabel: 'Start re-auction',
+      body: <>Bring all <b>{unsoldPlayers.length} unsold players</b> back into the auction queue. Sold players and existing team purchases will remain unchanged. The auction will reopen, and you can use <b>Next player</b> as usual.</>,
+    }))) return
+    await run('unsold-round', () => api.startUnsoldRound(id), 'Unsold players added back to the auction')
   }
   async function undo() {
     if (!lastApplied) return
@@ -82,6 +93,13 @@ export function AdminControls() {
           <Button icon={<Undo2 className="h-4 w-4" />} loading={busy === 'undo'} disabled={idle || !lastApplied} onClick={undo}>{lastApplied ? `Undo ${label(lastApplied.action_type)}` : 'Undo'}</Button>
           <Button icon={<Redo2 className="h-4 w-4" />} loading={busy === 'redo'} disabled={idle || !redoRow} onClick={redo}>{redoRow ? `Redo ${label(redoRow.action_type)}` : 'Redo'}</Button>
         </Group>
+        {st === 'ended' && unsoldPlayers.length > 0 && (
+          <Group title="Unsold players re-auction">
+            <Button variant="primary" icon={<RotateCcw className="h-4 w-4" />} loading={busy === 'unsold-round'} disabled={idle} onClick={startUnsoldRound}>
+              Bring back {unsoldPlayers.length} unsold players
+            </Button>
+          </Group>
+        )}
       </div>
 
       <PresentDialog open={dlg === 'present'} onClose={() => setDlg(null)} />
