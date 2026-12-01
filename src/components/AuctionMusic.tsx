@@ -1,10 +1,12 @@
+
 import { useCallback, useEffect, useRef } from 'react'
 import { useAuction } from '../state/AuctionProvider'
 
-// Keep the existing song first. Add the second MP3 at this exact public path.
+// Existing songs + new third song
 const PLAYLIST = [
   '/audio/auction-theme.mp3',
   '/audio/auction-theme-2.mp3',
+  '/audio/auction-theme-3.mp3',
 ]
 
 const VOLUME = 0.6
@@ -26,7 +28,7 @@ export function AuctionMusic() {
     player.loop = false
     player.muted = true
 
-    // Play both songs in order, then return to the first song forever.
+    // Play all songs in order and repeat continuously.
     player.addEventListener('ended', () => {
       if (stopped.current) return
 
@@ -70,8 +72,6 @@ export function AuctionMusic() {
     if (status === null) return
 
     if (status === 'lobby') {
-      // Prepare the audio silently before the auction begins. This helps
-      // browsers permit playback when the auctioneer starts the auction.
       start(true)
       return
     }
@@ -79,7 +79,6 @@ export function AuctionMusic() {
     if (status === 'running') {
       start(false)
 
-      // If the browser blocks autoplay, the first user interaction retries it.
       const resume = () => {
         const player = audio.current
         if (!player || stopped.current || !player.paused) return
@@ -91,13 +90,13 @@ export function AuctionMusic() {
 
       window.addEventListener('pointerdown', resume)
       window.addEventListener('keydown', resume)
+
       return () => {
         window.removeEventListener('pointerdown', resume)
         window.removeEventListener('keydown', resume)
       }
     }
 
-    // Keep music playing while paused; stop it only when the auction ends.
     if (status === 'ended') stop()
   }, [status, start, stop])
 
