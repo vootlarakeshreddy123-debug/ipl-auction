@@ -1,5 +1,7 @@
 # IPL 2025 Mega Auction Platform
 
+🌐https://iplgenz.netlify.app/
+
 React 18 + TypeScript + Vite + Tailwind on the front end; Supabase (Auth, Postgres, Realtime, Storage) as the only backend; Netlify for hosting.
 Money is stored as integer **lakh** (1 Cr = 100 L) everywhere.
 
